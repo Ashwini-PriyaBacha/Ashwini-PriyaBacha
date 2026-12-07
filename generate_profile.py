@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-# Generate Archive-style SVG profile cards for Ashwini-PriyaBacha.
-# Python standard library only. Run: python generate_profile.py
-# Optional: python generate_profile.py --skip-network
+"""Build the profile README's collector-card SVGs from public contribution data."""
 
-import argparse, json, math, urllib.request, urllib.error
-from collections import Counter, defaultdict
+import argparse
+import json
+import urllib.request
 from datetime import date, timedelta
 from html import escape
 from pathlib import Path
@@ -12,397 +11,221 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 CARDS = ROOT / "cards"
 USERNAME = "Ashwini-PriyaBacha"
-LINKEDIN = "https://www.linkedin.com/in/ashwini-priya-013868431"
-LEETCODE = "https://leetcode.com/u/wFt7jnH3AI/"
-EMAIL = "mailto:ashwinibacha12@gmail.com"
-
+PROFILE = f"https://github.com/{USERNAME}"
 PROJECTS = [
-    ("THREADS", "AI / RAG / FASHION & CULTURAL INTELLIGENCE", "IN PROGRESS", "#57472f", "flower",
-     "https://github.com/Ashwini-PriyaBacha/THREADS"),
-    ("GPT_FROM_SCRATCH", "PYTORCH / TRANSFORMERS / NLP", "COMPLETED", "#806b46", "vortex",
-     "https://github.com/Ashwini-PriyaBacha/GPT_FROM_SCRATCH"),
-    ("NEURAL NETWORK", "PYTHON / NUMPY / DEEP LEARNING", "COMPLETED", "#a0845a", "network",
-     "https://github.com/Ashwini-PriyaBacha/Neural-Network-From-Scratch"),
+    ("GPT_FROM_SCRATCH", "A character-level GPT built from scratch in PyTorch, with an interactive Shakespeare text generator.", "PYTHON · PYTORCH · TRANSFORMERS", "https://github.com/Ashwini-PriyaBacha/GPT_FROM_SCRATCH", "01", "BUILD COMPLETE"),
+    ("Neural-Network-From-Scratch", "A NumPy neural network trained on MNIST handwritten digits.", "PYTHON · NUMPY · DEEP LEARNING", "https://github.com/Ashwini-PriyaBacha/Neural-Network-From-Scratch", "02", "BUILD COMPLETE"),
+    ("GoogleCTF", "A beginner CTF exercise using Netcat and Python automation to solve a password challenge.", "PYTHON · CYBERSECURITY · CTF", "https://github.com/Ashwini-PriyaBacha/GoogleCTF", "03", "IN PROGRESS"),
+    ("Steganography_Project", "Hide encrypted text in ordinary writing with invisible Unicode characters and AES.", "PYTHON · AES · STEGANOGRAPHY", "https://github.com/Ashwini-PriyaBacha/Steganography_Project", "04", "IN PROGRESS"),
 ]
 
-ARCHIVE_OVERLAY = '''
-<defs>
- <radialGradient id="archive-wash"><stop offset="0" stop-color="#c4ad79" stop-opacity=".14"/><stop offset=".72" stop-color="#c4ad79" stop-opacity=".07"/><stop offset="1" stop-color="#c4ad79" stop-opacity="0"/></radialGradient>
- <radialGradient id="archive-edge-fade"><stop offset="0" stop-color="white"/><stop offset=".68" stop-color="white" stop-opacity=".8"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
- <mask id="archive-fade-mask"><rect width="{w}" height="{h}" fill="url(#archive-edge-fade)"/></mask>
- <linearGradient id="archive-prism"><stop stop-color="#9a8160" stop-opacity="0"/><stop offset=".5" stop-color="#c4ad79" stop-opacity=".5"/><stop offset="1" stop-color="#9a8160" stop-opacity="0"/></linearGradient>
- <pattern id="archive-scanlines" width="4" height="8" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="#756448" opacity=".12"/></pattern>
- <pattern id="archive-dust" width="91" height="73" patternUnits="userSpaceOnUse"><circle cx="7" cy="12" r=".8" fill="#756448" opacity=".24"/><circle cx="35" cy="48" r=".6" fill="#756448" opacity=".18"/><circle cx="72" cy="21" r=".7" fill="#756448" opacity=".22"/><circle cx="58" cy="64" r=".5" fill="#756448" opacity=".16"/><circle cx="86" cy="53" r=".7" fill="#756448" opacity=".18"/></pattern>
- <style>@media (prefers-reduced-motion: reduce){{.archive-sweep{{display:none!important}}}}</style>
-</defs>
-<rect width="{w}" height="{h}" fill="url(#archive-wash)" mask="url(#archive-fade-mask)" pointer-events="none"/>
-<rect width="{w}" height="{h}" fill="url(#archive-scanlines)" mask="url(#archive-fade-mask)" opacity=".42" pointer-events="none"/>
-<rect width="{w}" height="{h}" fill="url(#archive-dust)" mask="url(#archive-fade-mask)" opacity=".5" pointer-events="none"/>
-<rect class="archive-sweep" x="0" y="-2" width="{w}" height="2" fill="url(#archive-prism)" mask="url(#archive-fade-mask)" opacity=".35" pointer-events="none">
- <animate attributeName="y" from="-2" to="{h}" dur="12s" repeatCount="indefinite"/>
-</rect>
+DEFS = '''<defs>
+ <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5b6be8"/><stop offset=".48" stop-color="#23d7b0"/><stop offset=".78" stop-color="#27cda0"/><stop offset="1" stop-color="#d07caa"/></linearGradient>
+ <linearGradient id="shine" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#23d7b0" stop-opacity="0"/><stop offset=".5" stop-color="#23d7b0" stop-opacity=".35"/><stop offset="1" stop-color="#23d7b0" stop-opacity="0"/></linearGradient>
+ <pattern id="lines" width="4" height="6" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="#c9fff0" opacity=".035"/></pattern>
+ <radialGradient id="shade"><stop offset=".57" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></radialGradient>
+ <style>@media(prefers-reduced-motion:reduce){.sweep{display:none}} .sweep{animation:scan 10s linear infinite}@keyframes scan{from{transform:translateY(-300px)}to{transform:translateY(500px)}}</style>
+</defs>'''
+
+def wrap_svg(w, h, body, title="Ashwini Priya Bacha profile card"):
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" aria-labelledby="title">
+<title id="title">{escape(title)}</title>{DEFS}<rect width="{w}" height="{h}" rx="26" fill="#0b1916"/>{body}
+<rect width="{w}" height="{h}" rx="26" fill="url(#lines)"/><rect width="{w}" height="{h}" rx="26" fill="url(#shade)"/><rect class="sweep" x="0" y="0" width="{w}" height="2" fill="url(#shine)"/><rect x="1.5" y="1.5" width="{w-3}" height="{h-3}" rx="24" fill="none" stroke="url(#edge)" stroke-width="3"/>
+</svg>'''
+
+def txt(x, y, value, size=18, color="#d8eee7", weight=500, spacing=0):
+    return f'<text x="{x}" y="{y}" fill="{color}" font-family="Verdana,Arial,sans-serif" font-size="{size}" font-weight="{weight}" letter-spacing="{spacing}">{escape(str(value))}</text>'
+
+def logo(x, y, s=1):
+    # A small, crisp pixel sigil in the same visual language as the reference.
+    cells = [(0,0),(1,0),(3,0),(4,0),(0,1),(1,1),(3,1),(4,1),(2,2),(0,3),(1,3),(3,3),(4,3),(0,4),(1,4),(3,4),(4,4)]
+    out = [f'<rect x="{x}" y="{y}" width="{140*s}" height="{140*s}" rx="20" fill="#162f2a" stroke="url(#edge)" stroke-width="3"/>']
+    cell = 18*s
+    for cx, cy in cells:
+        out.append(f'<rect x="{x+18*s+cx*cell}" y="{y+18*s+cy*cell}" width="{cell}" height="{cell}" fill="#7bd8bd" opacity="{.85 if (cx+cy)%2 else .66}"/>')
+    return ''.join(out)
+
+def make_hero(stats, streak):
+    body = [logo(54, 46, 1.35), txt(56, 258, "COMMON · 28 REPOS · SINCE 2024", 12, "#8ba8a1", 600, 2)]
+    body += [txt(475, 75, "COLLECTOR'S EDITION  ·  2026", 13, "#54d7c1", 700, 2),
+             txt(475, 133, "@ashwini-priyabacha", 36, "#e0f3ec", 700),
+             txt(475, 164, "Python · HTML developer", 17, "#9bb5ad", 500)]
+    tiles = [(475,190,"★",stats.get("stars",2),"STARS"),(720,190,"◉",stats.get("followers",0),"FOLLOWERS"),(475,268,"⌁",stats.get("contributions",67),"CONTRIBUTIONS"),(720,268,"↗",streak,"DAY STREAK")]
+    for x,y,icon,val,label in tiles:
+        body.append(f'<rect x="{x}" y="{y}" width="220" height="62" rx="16" fill="#10241f" stroke="#24443c"/>')
+        body += [txt(x+17,y+28,val,25,"#34d9b2",700),txt(x+18,y+48,label,9,"#91aaa3",700,1.5)]
+    return wrap_svg(1000,360,''.join(body),"Collector's edition profile header for Ashwini Priya Bacha")
+
+def make_collector():
+    body = [txt(42,46,"COLLECTOR CARD",12,"#52d8c2",700,2), txt(42,96,"ashwini-priyabacha",30,"#e1f4ee",700),
+            txt(42,132,"Python developer. Exploring AI/ML, software, and intelligent systems.",17,"#a9c1b9"),
+            txt(42,165,"Currently building from fundamentals: language models · neural networks · secure text",13,"#799990"),
+            txt(42,204,"●  4 FEATURED PROJECTS     ◆  PYTHON / AI     ◇  RESEARCH & EXPERIMENTS",11,"#73ada0",700,1)]
+    body.append(logo(790,36,1.15))
+    return wrap_svg(1000,238,''.join(body),"Collector card and profile introduction")
+
+def make_project(project):
+    name, desc, stack, url, number, status = project
+    body = [txt(32,39,f"CARD {number}   /   {status}",11,"#57d9c2",700,1.6),
+            txt(32,80,name,21,"#def2eb",700), txt(32,112,desc,13,"#9fb7af"),
+            txt(32,157,stack,10,"#6cae9f",700,1.3),
+            txt(32,185,"↗  OPEN PROJECT",10,"#4ce0ba",700,1.3)]
+    return wrap_svg(480,210,''.join(body),f"{name}: {desc}")
+
+def make_skills():
+    groups = [
+        ("PROGRAMMING", "Python   ·   C   ·   Java   ·   SQL"),
+        ("AI / MACHINE LEARNING", "NumPy   ·   PyTorch   ·   Scikit-learn"),
+        ("GENERATIVE AI", "RAG   ·   LangChain   ·   Transformers"),
+        ("WEB DEVELOPMENT", "HTML   ·   CSS   ·   Django"),
+        ("DATA & VISUALIZATION", "Pandas   ·   Matplotlib   ·   Streamlit"),
+        ("DESIGN", "Figma   ·   Canva   ·   UI/UX"),
+    ]
+    body=[txt(36,44,"POWERS  /  TOOLS & PRACTICE",12,"#55d8c1",700,2)]
+    for i,(head,items) in enumerate(groups):
+        col=i%2; row=i//2; x=38+col*480; y=84+row*88
+        body += [txt(x,y,head,12,"#72ddc7",700,1.4),txt(x,y+29,items,15,"#d1e6df",500)]
+        body.append(f'<path d="M{x} {y+46}h410" stroke="#203d36" stroke-width="3"/><path d="M{x} {y+46}h{120+(i*37)%220}" stroke="url(#edge)" stroke-width="3" opacity=".72"/>')
+    body.append(txt(38,351,"CURRENT WORKING KNOWLEDGE · PROJECT EXPERIENCE · ALWAYS LEARNING",10,"#829c94",600,1.5))
+    return wrap_svg(1000,390,''.join(body),"Skills and tools")
+
+def make_research():
+    body=[txt(38,43,"RESEARCH FILE  /  001",12,"#54d8c0",700,2),
+          txt(38,91,"Cross-Silo Federated Learning",25,"#e0f3ec",700),
+          txt(38,123,"for Intrusion Detection",25,"#e0f3ec",700),
+          txt(38,160,"Comparative study against centralized baselines",14,"#9fb7af"),
+          txt(38,194,"SECURE AGGREGATION   ·   DIFFERENTIAL PRIVACY   ·   HOMOMORPHIC ENCRYPTION",10,"#67b6a5",700,1)]
+    # A small network motif gives the research section its own visual anchor.
+    nodes=[(790,84),(866,60),(930,108),(836,151),(920,174),(764,169)]
+    links=[(0,1),(1,2),(0,3),(3,4),(4,2),(5,3),(5,0),(3,2)]
+    for a,b in links:
+        x1,y1=nodes[a]; x2,y2=nodes[b]
+        body.append(f'<path d="M{x1} {y1}L{x2} {y2}" stroke="url(#edge)" opacity=".5" stroke-width="2"/>')
+    for i,(x,y) in enumerate(nodes):
+        body.append(f'<circle cx="{x}" cy="{y}" r="{7 if i==0 else 5}" fill="#35d9b0" opacity=".9"/>')
+    return wrap_svg(1000,230,''.join(body),"Federated learning intrusion detection research")
+
+def make_activity(data):
+    by_date={item["date"]:item for item in data.get("contributions",[])}
+    end=date.today()
+    # Start on the Sunday 25 weeks before the current week so today's square
+    # remains visible and future dates stay empty, as on GitHub's own grid.
+    start=end-timedelta(days=((end.weekday()+1)%7)+175)
+    days=[start+timedelta(days=i) for i in range(182)]
+    counts=[by_date.get(day.isoformat(),{}).get("count",0) for day in days]
+    # Keep columns aligned to Sunday, as in GitHub's contribution calendar.
+    while days[0].weekday()!=6:
+        days.insert(0,days[0]-timedelta(days=1)); counts.insert(0,0)
+    rows=[]
+    palette=["#18302b","#245047","#277864","#28a486","#32d7ae"]
+    for i,day in enumerate(days):
+        col=i//7; row=(day.weekday()+1)%7
+        count=by_date.get(day.isoformat(),{}).get("count",0) if day<=end else 0
+        level=0 if count==0 else min(4,1+(count>=2)+(count>=4)+(count>=7))
+        x=40+col*15; y=99+row*15
+        rows.append(f'<rect x="{x}" y="{y}" width="10" height="10" rx="2" fill="{palette[level]}"/>')
+    streak=0
+    d=end
+    while by_date.get(d.isoformat(),{}).get("count",0)>0:
+        streak+=1; d-=timedelta(days=1)
+    total=data.get("total",{}).get("lastYear",sum(by_date.get(day.isoformat(),{}).get("count",0) for day in days))
+    body=[txt(40,45,"SEASON  ·  26 WEEKS",12,"#54d8c0",700,2),*rows,
+          txt(650,111,"CURRENT STREAK",10,"#81a39a",700,1.5),txt(650,139,f"{streak} days",22,"#e1f2ec",700),
+          txt(650,181,"CONTRIBUTIONS · LAST 12 MONTHS",10,"#81a39a",700,1),txt(650,211,str(total),24,"#35d8b2",700),
+          txt(650,250,"ACTIVITY FROM PUBLIC GITHUB DATA",9,"#6f9087",600,1)]
+    return wrap_svg(1000,285,''.join(body),"26-week contribution activity and current streak")
+
+def make_socials():
+    body=[txt(36,42,"OPEN CHANNELS",12,"#53d8c1",700,2),
+          txt(36,85,"LINKEDIN",12,"#72ddc7",700,1),txt(36,108,"ashwini-priya-013868431",15,"#d9eee7"),
+          txt(390,85,"LEETCODE",12,"#72ddc7",700,1),txt(390,108,"wFt7jnH3AI",15,"#d9eee7"),
+          txt(710,85,"EMAIL",12,"#72ddc7",700,1),txt(710,108,"ashwinibacha12@gmail.com",15,"#d9eee7")]
+    return wrap_svg(1000,140,''.join(body),"LinkedIn, LeetCode, and email links")
+
+def make_readme(total, streak):
+    return f'''<!-- Generated by generate_profile.py. Cards share one collector palette and are grouped by profile section. -->
+
+<div align="center">
+  <img src="cards/hero.svg" alt="Ashwini Priya Bacha collector edition profile header: Python and HTML developer, 2 stars, 0 followers, {total} contributions, and a {streak} day streak" width="100%">
+</div>
+
+<div align="center">
+  <img src="cards/collector.svg" alt="Collector card: Computer Science undergraduate exploring AI and software development" width="100%">
+</div>
+
+### `01 / PROJECT DECK`
+
+<table>
+  <tr>
+    <td width="50%"><a href="https://github.com/Ashwini-PriyaBacha/GPT_FROM_SCRATCH"><img src="cards/project_gpt.svg" alt="GPT from Scratch: character-level GPT and Shakespeare text generator in PyTorch" width="100%"></a></td>
+    <td width="50%"><a href="https://github.com/Ashwini-PriyaBacha/Neural-Network-From-Scratch"><img src="cards/project_neural_network.svg" alt="Neural Network from Scratch: NumPy MNIST neural network" width="100%"></a></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="https://github.com/Ashwini-PriyaBacha/GoogleCTF"><img src="cards/project_googlectf.svg" alt="GoogleCTF: beginner CTF password challenge with Netcat and Python" width="100%"></a></td>
+    <td width="50%"><a href="https://github.com/Ashwini-PriyaBacha/Steganography_Project"><img src="cards/project_steganography.svg" alt="Steganography project: AES-encrypted message hiding with invisible Unicode" width="100%"></a></td>
+  </tr>
+</table>
+
+### `02 / POWERS`
+
+<img src="cards/skills.svg" alt="Programming, AI and machine learning, generative AI, web, data, and design skills" width="100%">
+
+### `03 / RESEARCH FILE`
+
+**Cross-Silo Federated Learning for Intrusion Detection** — comparative study against centralized baselines, with an interest in Secure Aggregation, Differential Privacy, and Homomorphic Encryption.
+
+<img src="cards/research.svg" alt="Federated learning intrusion detection research card" width="100%">
+
+### `04 / SEASON RECORD`
+
+<img src="cards/activity.svg" alt="Contribution activity over 26 weeks, current streak, and last 12 months total" width="100%">
+
+### `05 / OPEN CHANNELS`
+
+<p align="center">
+  <a href="https://www.linkedin.com/in/ashwini-priya-013868431">LinkedIn</a> ·
+  <a href="https://leetcode.com/u/wFt7jnH3AI/">LeetCode</a> ·
+  <a href="mailto:ashwinibacha12@gmail.com">Email</a>
+</p>
+
+<img src="cards/socials.svg" alt="LinkedIn, LeetCode, and email" width="100%">
+
+<div align="center"><sub>COLLECTOR'S EDITION · RECORD 001 · STILL IN PROGRESS</sub></div>
 '''
 
-def finish_svg(source):
-    """Add the shared Archive film finish and a quiet repeating scan pass."""
-    if 'id="archive-fade-mask"' in source:
-        return source
-    import re
-    match = re.search(r'<svg[^>]*width="(\d+)"[^>]*height="(\d+)"', source)
-    if not match or '</svg>' not in source:
-        return source
-    w, h = map(int, match.groups())
-    viewbox = re.search(r'viewBox="[\d.]+\s+([\d.]+)\s+[\d.]+\s+[\d.]+"', source)
-    y_offset = float(viewbox.group(1)) if viewbox else 0
-    overlay = ARCHIVE_OVERLAY.format(w=w, h=h, w2=max(0, w-2), h2=max(0, h-2))
-    if y_offset:
-        overlay = f'<g transform="translate(0 {y_offset})">{overlay}</g>'
-    return source.replace('</svg>', overlay + '</svg>')
-
-def ascii_art(name, title, crop):
-    """Use asciify-engine-generated SVG art, with a landscape crop for the README."""
-    path = CARDS / name
-    source = path.read_text(encoding="utf-8")
-    import re
-    if 'id="archive-fade-mask"' in source:
-        source = re.sub(r'<title>.*?</title>', f'<title>{escape(title)}</title>', source, count=1)
-        path.write_text(source, encoding="utf-8")
-        return
-    w, h = map(int, re.search(r'<svg[^>]*width="(\d+)"[^>]*height="(\d+)"', source).groups())
-    y, crop_h = crop
-    crop_h = min(crop_h, h-y)
-    source = re.sub(r'<svg([^>]*)>', lambda m: re.sub(r'viewBox="[^"]+"', f'viewBox="0 {y} {w} {crop_h}"', re.sub(r'height="\d+"', f'height="{crop_h}"', m.group(0))), source, count=1)
-    source = re.sub(r'<title>.*?</title>', f'<title>{escape(title)}</title>', source, count=1)
-    path.write_text(finish_svg(source), encoding="utf-8")
-
-def archive_motion(svg_text):
-    return finish_svg(svg_text)
-
-def archive_activity(source):
-    """Keep current contribution values while removing the old dark panel."""
-    import re
-    if 'id="archive-fade-mask"' in source:
-        return source
-    marker = '<defs>\n <radialGradient id="archive-vignette">'
-    if marker in source:
-        source = source.split(marker, 1)[0] + '</svg>'
-    source = re.sub(r'<rect x="1" y="1" width="1198" height="298"[^>]*/>', '', source)
-    source = re.sub(r'<path d="M22 48 H1178"[^>]*/>', '<path d="M22 48 H1178" stroke="url(#aurora)" stroke-opacity=".48"/>', source)
-    source = re.sub(r'<linearGradient id="aurora".*?</linearGradient>', '<linearGradient id="aurora"><stop offset="0" stop-color="#57472f"/><stop offset=".5" stop-color="#8f7753"/><stop offset="1" stop-color="#c4ad79"/></linearGradient>', source, flags=re.S)
-    for old, new in {
-        "#8FA0B5":"#57472f", "#F4F6FA":"#352d22", "#91A0B2":"#756448", "#A8B4C4":"#756448",
-        "#070B12":"none", "#263243":"#8f7753", "#6FE8F4":"#57472f", "#B79BFF":"#8f7753",
-        "#FF9FCB":"#a7867b", "#FFC48B":"#c4ad79", "#9AF7F0":"#8f7753", "#B9A2FF":"#9f8c6c",
-        "#FFB7D8":"#806f61", "#7BEAF2":"#766b58", "#05070B":"#ffffff",
-    }.items():
-        source = source.replace(old, new)
-    return finish_svg(source)
-
-def svg(width, height, body, extra_defs=""):
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img">
-<title>Ashwini Priya — GitHub profile card</title>
-<defs>
- <linearGradient id="aurora" x1="0" y1="0" x2="1" y2="1">
-  <stop offset="0" stop-color="#57472f"/><stop offset=".38" stop-color="#8f7753"/>
-  <stop offset=".7" stop-color="#a7867b"/><stop offset="1" stop-color="#c4ad79"/>
- </linearGradient>
- <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
-  <stop offset="0" stop-color="#8f7753" stop-opacity=".18"/>
-  <stop offset=".5" stop-color="#9f8c6c" stop-opacity=".12"/>
-  <stop offset="1" stop-color="#806f61" stop-opacity=".04"/>
- </linearGradient>
- <radialGradient id="glow"><stop offset="0" stop-color="#b9a77f" stop-opacity=".22"/>
-  <stop offset=".55" stop-color="#766b58" stop-opacity=".08"/><stop offset="1" stop-color="#090806" stop-opacity="0"/></radialGradient>
- <filter id="blur"><feGaussianBlur stdDeviation="12"/></filter>
- <filter id="soft"><feGaussianBlur stdDeviation="3"/></filter>
- <filter id="shadow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
- {extra_defs}
-</defs>{body}{ARCHIVE_OVERLAY.format(w=width, h=height, w2=width-2, h2=height-2)}</svg>'''
-
-def panel(w, h, label):
-    return f'''<path d="M22 48 H{w-22}" stroke="url(#aurora)" stroke-opacity=".48"/>
-<text x="28" y="31" fill="#57472f" font-size="10" letter-spacing="3" font-family="monospace">{escape(label.upper())}</text>'''
-
-def particle_field(seed, count, w, h):
-    out, x = [], seed
-    for _ in range(count):
-        x = (x * 1103515245 + 12345) & 0x7fffffff
-        px = 10 + x % (w-20)
-        x = (x * 1103515245 + 12345) & 0x7fffffff
-        py = 10 + x % (h-20)
-        radius = .5 + (x >> 8) % 12 / 10
-        out.append(f'<circle cx="{px}" cy="{py}" r="{radius:.1f}" fill="#DDFBFF" opacity=".48"/>')
-    return "".join(out)
-
-def hero():
-    w, h = 1200, 430
-    b = panel(w, h, "COMPUTATIONAL FIELD NOTES") + particle_field(17, 95, w, h)
-    b += '<ellipse cx="900" cy="218" rx="270" ry="185" fill="url(#glow)" filter="url(#blur)"/>'
-    b += '<g fill="none" stroke-linecap="round" filter="url(#shadow)">'
-    for i in range(16):
-        ry, rx = 35+i*8, 75+i*10
-        b += f'<path d="M {900-rx} 218 C {900-rx*.55} {218-ry*1.8}, {900+rx*.35} {218-ry*1.7}, {900+rx} 218 C {900+rx*.45} {218+ry*1.45}, {900-rx*.35} {218+ry*1.6}, {900-rx} 218" stroke="url(#aurora)" stroke-width="1.5" opacity=".48"/>'
-    b += '</g><ellipse cx="900" cy="218" rx="72" ry="56" fill="none" stroke="url(#aurora)" stroke-width="2"/>'
-    b += '<ellipse cx="900" cy="218" rx="104" ry="74" fill="none" stroke="#8f7753" stroke-width="3" opacity=".4" filter="url(#soft)"/>'
-    code = ["class Attention(nn.Module):", "def forward(self, tokens):", "embeddings = self.encode(tokens)",
-            "context = self.attend(embeddings)", "return self.project(context)", "for layer in transformer:",
-            "    hidden = layer(hidden)", "loss.backward()", "optimizer.step()", "vector_store.search(query)",
-            "retrieved = rerank(results)", "response = generate(context)"]
-    for i, line in enumerate(code):
-        b += f'<text x="{1035-i*5}" y="{104+i*22}" fill="#57472f" opacity=".72" font-size="11" font-family="monospace">{escape(line)}</text>'
-    b += '''<text x="48" y="125" fill="#352d22" font-size="43" font-weight="700" font-family="Arial">Ashwini Priya</text>
-<text x="50" y="160" fill="#c4ad79" font-size="14" letter-spacing="2" font-family="monospace">AI / SOFTWARE / RESEARCH</text>
-<text x="50" y="215" fill="#514737" font-size="15" font-family="Arial">
-<tspan x="50">Computer Science undergraduate exploring AI/ML, software engineering,</tspan>
-<tspan x="50" dy="24">and the ideas behind intelligent systems. Interested in building</tspan>
-<tspan x="50" dy="24">thoughtful technology through experimentation, research, and design.</tspan></text>
-<text x="50" y="345" fill="#756448" font-size="10" letter-spacing="2" font-family="monospace">CURIOUS BY DESIGN · BUILDING WITH INTENT</text>
-<path d="M50 365 H430" stroke="url(#aurora)" stroke-width="2"/>
-<text x="50" y="395" fill="#756448" font-size="10" letter-spacing="2" font-family="monospace">COMPUTER SCIENCE UNDERGRADUATE</text>'''
-    return svg(w, h, b, '''<style>@keyframes pulse{0%,100%{opacity:.5}50%{opacity:.95}} ellipse{animation:pulse 6s ease-in-out infinite}</style>''')
-
-def flower(cx, cy, scale):
-    b = [f'<g transform="translate({cx} {cy}) scale({scale})" filter="url(#shadow)">']
-    for i in range(9):
-        b.append(f'<ellipse transform="rotate({i*40})" cx="0" cy="-38" rx="18" ry="47" fill="url(#glass)" stroke="url(#aurora)" stroke-width="1.4" opacity=".82"/>')
-    b += ['<circle r="15" fill="#8f7753" opacity=".58"/>', '</g>']
-    return "".join(b)
-
-def projects():
-    w, h = 1200, 270
-    b = panel(w, h, "SELECTED WORK / THREE FEATURED BUILDS")
-    for i, (name, sub, status, accent, kind, url) in enumerate(PROJECTS):
-        x = 18+i*394
-        b += f'<path d="M{x+20} 230 H{x+354}" stroke="url(#aurora)" stroke-opacity=".35"/>'
-        b += f'<circle cx="{x+310}" cy="145" r="65" fill="url(#glow)" opacity=".6"/>'
-        if kind == "flower":
-            b += flower(x+310, 145, .72)
-        elif kind == "vortex":
-            b += f'<ellipse cx="{x+310}" cy="145" rx="48" ry="20" fill="none" stroke="url(#aurora)" stroke-width="3" transform="rotate(-25 {x+310} 145)"/>'
-            b += f'<ellipse cx="{x+310}" cy="145" rx="25" ry="11" fill="none" stroke="{accent}"/>'
-        else:
-            for j in range(4):
-                b += f'<circle cx="{x+276+j*22}" cy="{112+(j%2)*30}" r="7" fill="{accent}"/>'
-            b += f'<path d="M{x+276} 112 L{x+298} 142 L{x+320} 112 L{x+342} 142" stroke="url(#aurora)" stroke-width="2" fill="none"/>'
-        b += f'<text x="{x+22}" y="105" fill="#352d22" font-size="16" font-weight="700" font-family="monospace">{escape(name)}</text>'
-        b += f'<text x="{x+22}" y="133" fill="#756448" font-size="9" letter-spacing="1" font-family="monospace">{escape(sub)}</text>'
-        b += f'<text x="{x+22}" y="207" fill="{accent}" font-size="10" letter-spacing="2" font-family="Arial">{status}</text>'
-    return svg(w, h, b, '''<style>@keyframes glint{0%,100%{opacity:.4}50%{opacity:.9}} rect{animation:glint 8s ease-in-out infinite}</style>''')
-
-def individual_project_card(index):
-    name, sub, status, accent, kind, url = PROJECTS[index]
-    w, h = 390, 220
-    b = panel(w, h, "PROJECT / " + str(index+1).zfill(2))
-    b += f'<circle cx="315" cy="135" r="75" fill="url(#glow)" opacity=".65"/>'
-    if kind == "flower":
-        b += flower(315, 132, .62)
-    elif kind == "vortex":
-        b += '<ellipse cx="315" cy="132" rx="55" ry="23" fill="none" stroke="url(#aurora)" stroke-width="3" transform="rotate(-25 315 132)"/>'
-        b += f'<ellipse cx="315" cy="132" rx="26" ry="12" fill="none" stroke="{accent}"/>'
-    else:
-        for j in range(4):
-            b += f'<circle cx="{275+j*24}" cy="{108+(j%2)*34}" r="8" fill="{accent}"/>'
-        b += '<path d="M275 108 L299 142 L323 108 L347 142" stroke="url(#aurora)" stroke-width="2" fill="none"/>'
-    b += f'<text x="24" y="91" fill="#352d22" font-size="16" font-weight="700" font-family="monospace">{escape(name)}</text>'
-    b += f'<text x="24" y="120" fill="#756448" font-size="9" letter-spacing="1" font-family="monospace">{escape(sub)}</text>'
-    b += f'<text x="24" y="190" fill="{accent}" font-size="10" letter-spacing="2" font-family="Arial">{status}</text>'
-    return svg(w, h, b)
-
-def skills():
-    w, h = 1200, 330
-    b = panel(w, h, "TOOLS / METHODS / PRACTICE")
-    groups = [
-        ("PROGRAMMING", ["Python","C","Java","SQL"]),
-        ("AI / MACHINE LEARNING", ["NumPy","PyTorch","Scikit-learn"]),
-        ("GENERATIVE AI", ["RAG","LangChain","Transformers"]),
-        ("WEB DEVELOPMENT", ["HTML","CSS","Django"]),
-        ("DATA & VISUALIZATION", ["Pandas","Matplotlib","Streamlit"]),
-        ("DESIGN", ["Figma","Canva","UI/UX"]),
-    ]
-    for i,(heading,tags) in enumerate(groups):
-        x, y = 28+(i%3)*390, 88+(i//3)*112
-        b += f'<text x="{x}" y="{y}" fill="#806b46" font-size="11" letter-spacing="2" font-family="monospace">{escape(heading)}</text>'
-        for j,tag in enumerate(tags):
-            tx, ty = x+(j%3)*112, y+28+(j//3)*32
-            b += f'<text x="{tx+51}" y="{ty+2}" fill="#514737" text-anchor="middle" font-size="11" font-family="monospace">{escape(tag)}</text>'
-    b += '<text x="28" y="302" fill="#756448" font-size="10" letter-spacing="1.5" font-family="monospace">CURRENT WORKING KNOWLEDGE AND PROJECT EXPERIENCE</text>'
-    return svg(w, h, b)
-
-def fetch_contributions():
-    url = f"https://github-contributions-api.jogruber.de/v4/{USERNAME}?y=last"
-    req = urllib.request.Request(url, headers={"User-Agent":"profile-card-generator/1.0"})
-    with urllib.request.urlopen(req, timeout=12) as response:
-        payload = json.loads(response.read().decode("utf-8"))
-    return [{"date":date.fromisoformat(r["date"]), "count":int(r.get("count",0))}
-            for r in payload.get("contributions",[]) if r.get("date")]
-
-def activity_metrics(rows):
-    if not rows: return {}
-    counts = {r["date"]:r["count"] for r in rows}
-    active = [r for r in rows if r["count"]>0]
-    today = date.today()
-    cursor = today if counts.get(today,0)>0 else today-timedelta(days=1)
-    streak = 0
-    while counts.get(cursor,0)>0:
-        streak += 1
-        cursor -= timedelta(days=1)
-    weekdays, months = Counter(), defaultdict(int)
-    for r in rows:
-        weekdays[r["date"].strftime("%A")] += r["count"]
-        months[r["date"].strftime("%b")] += r["count"]
-    return {"total":sum(counts.values()), "active":len(active), "streak":streak,
-            "busiest":weekdays.most_common(1)[0][0], "months":dict(months)}
-
-def activity(metrics):
-    w,h = 1200,300
-    b = panel(w,h,"CONTRIBUTION SIGNAL / LAST 12 MONTHS")
-    if not metrics:
-        b += '''<text x="35" y="115" fill="#352d22" font-size="22" font-family="Arial">Contribution data unavailable</text>
-<text x="35" y="150" fill="#756448" font-size="13" font-family="Arial">Re-run this script with internet access to fetch public GitHub activity.</text>
-<text x="35" y="185" fill="#756448" font-size="13" font-family="Arial">No totals or streaks have been estimated.</text>'''
-        return svg(w,h,b)
-    values = [(str(metrics["total"]), "CONTRIBUTIONS"), (str(metrics["active"]), "ACTIVE DAYS"),
-              (str(metrics["streak"]), "CURRENT STREAK (DAYS)"), (metrics["busiest"].upper(), "BUSIEST WEEKDAY")]
-    for i,(value,label) in enumerate(values):
-        x = 35+i*285
-        b += f'<text x="{x}" y="103" fill="#352d22" font-size="29" font-family="Arial" font-weight="700">{escape(value)}</text>'
-        b += f'<text x="{x}" y="125" fill="#756448" font-size="10" letter-spacing="2" font-family="monospace">{label}</text>'
-    month_order = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
-    maxv = max(metrics["months"].values()) or 1
-    for i,m in enumerate(month_order):
-        x, val = 36+i*94, metrics["months"].get(m,0)
-        bh = 85*val/maxv
-        b += f'<rect x="{x}" y="{242-bh:.1f}" width="44" height="{bh:.1f}" rx="5" fill="url(#aurora)" opacity=".82"/>'
-        b += f'<text x="{x+22}" y="264" fill="#756448" font-size="10" text-anchor="middle" font-family="monospace">{m}</text>'
-    return svg(w,h,b)
-
-def research():
-    w,h=1200,220
-    b=panel(w,h,"RESEARCH / IN PROGRESS")
-    b += '<circle cx="1040" cy="150" r="78" fill="url(#glow)"/>'
-    nodes=[(980,110),(1040,90),(1100,120),(1010,165),(1070,180),(1140,165)]
-    for a,c in [(0,1),(1,2),(0,3),(1,3),(1,4),(2,4),(2,5),(3,4),(4,5)]:
-        b += f'<path d="M{nodes[a][0]} {nodes[a][1]} L{nodes[c][0]} {nodes[c][1]}" stroke="url(#aurora)" opacity=".7"/>'
-    for x,y in nodes: b += f'<circle cx="{x}" cy="{y}" r="6" fill="#c4ad79" filter="url(#soft)"/>'
-    b += '''<text x="30" y="94" fill="#352d22" font-size="20" font-weight="700" font-family="monospace">Cross-Silo Federated Learning for Intrusion Detection</text>
-<text x="30" y="123" fill="#756448" font-size="12" font-family="Arial">A comparative study against centralized baselines</text>
-<text x="30" y="166" fill="#c4ad79" font-size="10" letter-spacing="2" font-family="monospace">FEDERATED LEARNING · PRIVACY · NETWORK SECURITY</text>
-<text x="30" y="190" fill="#756448" font-size="10" font-family="monospace">Secure Aggregation / Differential Privacy / Homomorphic Encryption</text>'''
-    return svg(w,h,b)
-
-def socials():
-    w,h=1200,145
-    b=panel(w,h,"FIND ME / CONNECT")
-    for i,(label,value) in enumerate([("LINKEDIN",LINKEDIN),("LEETCODE",LEETCODE),("EMAIL","ashwinibacha12@gmail.com")]):
-        x=35+i*390
-        b += f'<text x="{x}" y="91" fill="#c4ad79" font-size="11" letter-spacing="2" font-family="monospace">{label}</text>'
-        b += f'<text x="{x}" y="116" fill="#514737" font-size="13" font-family="monospace">{escape(value)}</text>'
-    return svg(w,h,b)
+def load_data(skip_network):
+    path=ROOT/"contribution-data.json"
+    if not skip_network:
+        try:
+            req=urllib.request.Request(f"https://github-contributions-api.jogruber.de/v4/{USERNAME}?y=last",headers={"User-Agent":"profile-readme-generator"})
+            with urllib.request.urlopen(req,timeout=10) as response:
+                data=json.load(response)
+            path.write_text(json.dumps(data),encoding="utf-8")
+            return data
+        except Exception as exc:
+            print(f"Contribution refresh skipped: {exc}")
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"total":{"lastYear":67},"contributions":[]}
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument("--skip-network",action="store_true")
+    parser.add_argument("--skip-network",action="store_true",help="use the contribution-data.json already in this folder")
     args=parser.parse_args()
-    CARDS.mkdir(parents=True,exist_ok=True)
-    metrics={}
-    if not args.skip_network:
-        try:
-            metrics=activity_metrics(fetch_contributions())
-            print("Fetched public GitHub contribution data.")
-        except Exception as exc:
-            print("Contribution API unavailable:",exc)
-            print("Activity card will show unavailable-data text; no values are invented.")
-    activity_card = activity(metrics)
-    if not metrics and (CARDS / "activity.svg").exists():
-        activity_card = archive_activity((CARDS / "activity.svg").read_text(encoding="utf-8"))
-        print("Kept the existing contribution figures (no fresh data was available).")
-    outputs={"hero.svg":hero(),"projects.svg":projects(),"project_threads.svg":individual_project_card(0),"project_gpt.svg":individual_project_card(1),"project_neural_network.svg":individual_project_card(2),"skills.svg":skills(),
-             "activity.svg":activity_card,"research.svg":research(),"socials.svg":socials()}
-    for name,content in outputs.items():
-        (CARDS/name).write_text(content,encoding="utf-8")
-        print("Created cards/"+name)
-    for name, title, crop in [
-        ("archive_about.svg", "Archive portrait — About Ashwini Priya", (170, 420)),
-        ("archive_skills.svg", "Archive phone collage — Skills", (150, 390)),
-        ("archive_research.svg", "Archive code vortex — Research", (190, 390)),
-        ("archive_threads.svg", "Archive portal landscape — THREADS", (150, 350)),
-    ]:
-        if (CARDS / name).exists():
-            ascii_art(name, title, crop)
-            print("Prepared cards/"+name)
-    readme=f'''<!-- Generated by generate_profile.py. Run with --skip-network to keep the current contribution figures. -->
-
-<div align="center">
-
-### ASHWINI PRIYA · PROFILE ARCHIVE / 001
-
-`COMPUTER SCIENCE` · `AI / MACHINE LEARNING` · `SOFTWARE / RESEARCH`
-
-</div>
-
-I’m a Computer Science undergraduate exploring AI/ML, software engineering, and intelligent systems. I like learning by building, experimenting, and turning ideas into thoughtful, useful technology.
-
-### `01 / ABOUT`
-
-Current focus: practical AI, software development, and research. I’m interested in how systems work and how careful design can make them easier to use.
-
-<p align="center"><img src="cards/archive_about.svg" alt="Archive-style ASCII portrait in warm sepia characters" width="100%"></p>
-
-### `02 / PROJECT INDEX`
-
-Selected work across retrieval-augmented generation, language models, and neural networks.
-
-<p align="center">
-  <a href="https://github.com/Ashwini-PriyaBacha/THREADS"><img src="cards/project_threads.svg" alt="THREADS — AI, RAG, fashion and cultural intelligence; in progress" width="32.5%"></a>
-  <a href="https://github.com/Ashwini-PriyaBacha/GPT_FROM_SCRATCH"><img src="cards/project_gpt.svg" alt="GPT from scratch" width="32.5%"></a>
-  <a href="https://github.com/Ashwini-PriyaBacha/Neural-Network-From-Scratch"><img src="cards/project_neural_network.svg" alt="Neural network from scratch" width="32.5%"></a>
-</p>
-
-**THREADS** — a work in progress exploring AI, RAG, fashion, and cultural intelligence.  
-**GPT_FROM_SCRATCH** — a completed PyTorch, Transformers, and NLP build.  
-**NEURAL NETWORK** — a completed Python and NumPy deep learning implementation.
-
-<p align="center"><img src="cards/archive_threads.svg" alt="Portal landscape rendered as sepia ASCII art" width="100%"></p>
-
-### `03 / SKILL INDEX`
-
-<p align="center">
-  <img src="cards/skills.svg" alt="Skills across programming, AI, generative AI, web, data, and design" width="100%">
-</p>
-
-Programming: Python, C, Java, SQL · AI/ML: NumPy, PyTorch, Scikit-learn · Generative AI: RAG, LangChain, Transformers · Web: HTML, CSS, Django · Data: Pandas, Matplotlib, Streamlit · Design: Figma, Canva, UI/UX
-
-<p align="center"><img src="cards/archive_skills.svg" alt="Vintage mobile devices rendered as Archive-style ASCII art" width="100%"></p>
-
-### `04 / RESEARCH NOTES`
-
-**Cross-Silo Federated Learning for Intrusion Detection** — a comparative study against centralized baselines, focused on federated learning, privacy, and network security. Topics include Secure Aggregation, Differential Privacy, and Homomorphic Encryption.
-
-<p align="center"><img src="cards/research.svg" alt="Research card: Cross-Silo Federated Learning for Intrusion Detection" width="100%"></p>
-<p align="center"><img src="cards/archive_research.svg" alt="Code vortex rendered as Archive-style ASCII art" width="100%"></p>
-
-### `05 / CONTRIBUTION RECORD`
-
-Public GitHub contribution activity for the last 12 months. Run the generator with network access to refresh these figures.
-
-<p align="center">
-  <img src="cards/activity.svg" alt="GitHub contribution activity for the last 12 months" width="100%">
-</p>
-
-### `06 / OPEN CHANNELS`
-
-<p align="center">
-  <a href="{LINKEDIN}">LinkedIn</a> ·
-  <a href="{LEETCODE}">LeetCode</a> ·
-  <a href="{EMAIL}">Email</a>
-</p>
-
-<p align="center"><img src="cards/socials.svg" alt="Contact links" width="100%"></p>
-
-<div align="center">`ARCHIVE STATUS: OPEN` · `RECORD 001 / ONGOING WORK`</div>
-'''
-    (ROOT/"README.md").write_text(readme,encoding="utf-8")
-    print("Created README.md")
+    CARDS.mkdir(exist_ok=True)
+    data=load_data(args.skip_network)
+    # Save the hero with the live contribution total and current streak.
+    counts={x["date"]:x.get("count",0) for x in data.get("contributions",[])}
+    streak=0; d=date.today()
+    while counts.get(d.isoformat(),0)>0:
+        streak+=1; d-=timedelta(days=1)
+    total=data.get("total",{}).get("lastYear",67)
+    outputs={"hero.svg":make_hero({"stars":2,"followers":0,"contributions":total},streak),"collector.svg":make_collector(),"skills.svg":make_skills(),"research.svg":make_research(),"activity.svg":make_activity(data),"socials.svg":make_socials()}
+    for filename,project in zip(("project_gpt.svg","project_neural_network.svg","project_googlectf.svg","project_steganography.svg"),PROJECTS):
+        outputs[filename]=make_project(project)
+    for name,svg in outputs.items():
+        (CARDS/name).write_text(svg,encoding="utf-8")
+        print(f"Created cards/{name}")
+    (ROOT/"README.md").write_text(make_readme(total,streak),encoding="utf-8")
+    print("Created cards/hero.svg and README.md")
 
 if __name__=="__main__":
     main()
