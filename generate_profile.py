@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import textwrap
 import urllib.request
 from datetime import date, timedelta
 from html import escape
@@ -67,8 +68,10 @@ def make_collector():
 def make_project(project):
     name, desc, stack, url, number, status = project
     body = [txt(32,39,f"CARD {number}   /   {status}",11,"#57d9c2",700,1.6),
-            txt(32,80,name,21,"#def2eb",700), txt(32,112,desc,13,"#9fb7af"),
-            txt(32,157,stack,10,"#6cae9f",700,1.3),
+            txt(32,80,name,21,"#def2eb",700)]
+    for i,line in enumerate(textwrap.wrap(desc,width=54)):
+        body.append(txt(32,111+i*18,line,12,"#9fb7af"))
+    body += [txt(32,159,stack,10,"#6cae9f",700,1.3),
             txt(32,185,"↗  OPEN PROJECT",10,"#4ce0ba",700,1.3)]
     return wrap_svg(480,210,''.join(body),f"{name}: {desc}")
 
