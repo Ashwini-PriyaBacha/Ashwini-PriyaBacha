@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="220" viewBox="0 0 1200 220" role="img">
+<title>Ashwini Priya — GitHub profile card</title>
+<defs>
+ <linearGradient id="aurora" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#756b59"/><stop offset=".38" stop-color="#c2b18f"/>
+  <stop offset=".7" stop-color="#a7867b"/><stop offset="1" stop-color="#e9d8b4"/>
+ </linearGradient>
+ <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#e9d8b4" stop-opacity=".38"/>
+  <stop offset=".5" stop-color="#9f8c6c" stop-opacity=".18"/>
+  <stop offset="1" stop-color="#806f61" stop-opacity=".08"/>
+ </linearGradient>
+ <radialGradient id="glow"><stop offset="0" stop-color="#b9a77f" stop-opacity=".34"/>
+  <stop offset=".55" stop-color="#766b58" stop-opacity=".13"/><stop offset="1" stop-color="#090806" stop-opacity="0"/></radialGradient>
+ <filter id="blur"><feGaussianBlur stdDeviation="12"/></filter>
+ <filter id="soft"><feGaussianBlur stdDeviation="3"/></filter>
+ <filter id="shadow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ 
+</defs><rect x="1" y="1" width="1198" height="218" rx="22" fill="#100e0b" stroke="#3a3226"/>
+<path d="M22 48 H1178" stroke="#3a3226"/>
+<text x="28" y="31" fill="#a99b7d" font-size="10" letter-spacing="3" font-family="monospace">RESEARCH / IN PROGRESS</text><circle cx="1040" cy="150" r="78" fill="url(#glow)"/><path d="M980 110 L1040 90" stroke="url(#aurora)" opacity=".7"/><path d="M1040 90 L1100 120" stroke="url(#aurora)" opacity=".7"/><path d="M980 110 L1010 165" stroke="url(#aurora)" opacity=".7"/><path d="M1040 90 L1010 165" stroke="url(#aurora)" opacity=".7"/><path d="M1040 90 L1070 180" stroke="url(#aurora)" opacity=".7"/><path d="M1100 120 L1070 180" stroke="url(#aurora)" opacity=".7"/><path d="M1100 120 L1140 165" stroke="url(#aurora)" opacity=".7"/><path d="M1010 165 L1070 180" stroke="url(#aurora)" opacity=".7"/><path d="M1070 180 L1140 165" stroke="url(#aurora)" opacity=".7"/><circle cx="980" cy="110" r="6" fill="#c4ad79" filter="url(#soft)"/><circle cx="1040" cy="90" r="6" fill="#c4ad79" filter="url(#soft)"/><circle cx="1100" cy="120" r="6" fill="#c4ad79" filter="url(#soft)"/><circle cx="1010" cy="165" r="6" fill="#c4ad79" filter="url(#soft)"/><circle cx="1070" cy="180" r="6" fill="#c4ad79" filter="url(#soft)"/><circle cx="1140" cy="165" r="6" fill="#c4ad79" filter="url(#soft)"/><text x="30" y="94" fill="#F1F4F8" font-size="20" font-weight="700" font-family="Arial">Cross-Silo Federated Learning for Intrusion Detection</text>
+<text x="30" y="123" fill="#AAB8C8" font-size="12" font-family="Arial">A comparative study against centralized baselines</text>
+<text x="30" y="166" fill="#c4ad79" font-size="10" letter-spacing="2" font-family="monospace">FEDERATED LEARNING · PRIVACY · NETWORK SECURITY</text>
+<text x="30" y="190" fill="#8797AA" font-size="10" font-family="Arial">Secure Aggregation / Differential Privacy / Homomorphic Encryption</text>
+<defs>
+ <radialGradient id="archive-vignette"><stop offset=".48" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".68"/></radialGradient>
+ <linearGradient id="archive-prism"><stop stop-color="#87afc1"/><stop offset=".5" stop-color="#e9d8b4"/><stop offset="1" stop-color="#b78088"/></linearGradient>
+ <pattern id="archive-scanlines" width="4" height="8" patternUnits="userSpaceOnUse"><rect width="4" height="2" fill="#090806" opacity=".34"/></pattern>
+ <pattern id="archive-dust" width="91" height="73" patternUnits="userSpaceOnUse"><circle cx="7" cy="12" r=".8" fill="#e9d8b4" opacity=".45"/><circle cx="35" cy="48" r=".6" fill="#fff0ce" opacity=".35"/><circle cx="72" cy="21" r=".7" fill="#d7c69f" opacity=".42"/><circle cx="58" cy="64" r=".5" fill="#fff0ce" opacity=".3"/><circle cx="86" cy="53" r=".7" fill="#d7c69f" opacity=".3"/></pattern>
+ <style>@media (prefers-reduced-motion: reduce){.archive-sweep{display:none!important}}</style>
+</defs>
+<rect width="1200" height="220" fill="url(#archive-vignette)" pointer-events="none"/>
+<rect width="1200" height="220" fill="url(#archive-scanlines)" opacity=".18" pointer-events="none"/>
+<rect width="1200" height="220" fill="url(#archive-dust)" opacity=".22" pointer-events="none"/>
+<rect class="archive-sweep" x="0" y="-18" width="1200" height="18" fill="#e9d8b4" opacity=".075" pointer-events="none">
+ <animate attributeName="y" from="-18" to="220" dur="8s" repeatCount="indefinite"/>
+</rect>
+<rect x="1" y="1" width="1198" height="218" fill="none" stroke="url(#archive-prism)" stroke-opacity=".18" pointer-events="none"/>
+</svg>
